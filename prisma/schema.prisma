@@ -1,0 +1,368 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                Int                @id @default(autoincrement())
+  name              String
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  storageUsed       BigInt             @default(0)
+  contactLists      ContactList[]
+  customers         Customer[]
+  events            Event[]
+  files             File[]
+  finance           FinanceRecord[]
+  folders           Folder[]
+  importJobs        ImportJob[]
+  interactions      Interaction[]
+  internalNotes     InternalNote[]
+  pipelineStages    PipelineStage[]
+  roles             Role[]
+  subscription      Subscription?
+  tasks             Task[]
+  users             User[]
+  whatsappAccounts  WhatsAppAccount[]
+  whatsappCampaigns WhatsAppCampaign[]
+  whatsappTemplates WhatsAppTemplate[]
+}
+
+model Plan {
+  id            Int            @id @default(autoincrement())
+  name          String         @unique
+  description   String?
+  price         Float          @default(0)
+  userLimit     Int            @default(5)
+  features      String[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  storageLimit  Int            @default(100)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id             Int          @id @default(autoincrement())
+  status         String       @default("ACTIVE")
+  startDate      DateTime     @default(now())
+  endDate        DateTime?
+  organizationId Int          @unique
+  planId         Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  plan           Plan         @relation(fields: [planId], references: [id])
+}
+
+model Role {
+  id             Int           @id @default(autoincrement())
+  name           String
+  description    String?
+  isGlobal       Boolean       @default(false)
+  organizationId Int?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  users          User[]
+  permissions    Permission[]  @relation("PermissionToRole")
+
+  @@unique([name, organizationId])
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  action      String
+  subject     String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  roles       Role[]   @relation("PermissionToRole")
+
+  @@unique([action, subject])
+}
+
+model User {
+  id                Int                @id @default(autoincrement())
+  email             String             @unique
+  password          String
+  name              String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  organizationId    Int
+  roleId            Int
+  contactLists      ContactList[]
+  createdCustomers  Customer[]         @relation("CreatedBy")
+  events            Event[]
+  files             File[]
+  folders           Folder[]
+  importJobs        ImportJob[]
+  interactions      Interaction[]
+  internalNotes     InternalNote[]
+  tasks             Task[]             @relation("AssignedTo")
+  createdTasks      Task[]             @relation("CreatedByTask")
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  role              Role               @relation(fields: [roleId], references: [id])
+  whatsappCampaigns WhatsAppCampaign[]
+  handledCustomers  Customer[]         @relation("HandledBy")
+}
+
+model ContactList {
+  id                Int                @id @default(autoincrement())
+  name              String
+  description       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  organizationId    Int
+  createdById       Int
+  createdBy         User               @relation(fields: [createdById], references: [id])
+  organization      Organization       @relation(fields: [organizationId], references: [id])
+  contacts          LaundryContact[]
+  whatsappCampaigns WhatsAppCampaign[]
+}
+
+model LaundryContact {
+  id            Int                  @id @default(autoincrement())
+  name          String
+  phone         String?
+  email         String?
+  language      String?
+  city          String?
+  isClean       Boolean              @default(false)
+  isValid       Boolean              @default(true)
+  score         Int                  @default(0)
+  listId        Int
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  duplicateInfo String?
+  list          ContactList          @relation(fields: [listId], references: [id], onDelete: Cascade)
+  whatsappLogs  WhatsAppMessageLog[]
+}
+
+model Customer {
+  id             Int            @id @default(autoincrement())
+  name           String
+  email          String         @unique
+  phone          String?
+  company        String?
+  status         String         @default("NEW")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  createdById    Int
+  organizationId Int
+  source         String?
+  createdBy      User           @relation("CreatedBy", fields: [createdById], references: [id])
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  events         Event[]
+  files          File[]
+  interactions   Interaction[]
+  internalNotes  InternalNote[]
+  tasks          Task[]
+  handlers       User[]         @relation("HandledBy")
+}
+
+model Interaction {
+  id             Int          @id @default(autoincrement())
+  type           String
+  notes          String?
+  date           DateTime     @default(now())
+  customerId     Int
+  userId         Int
+  organizationId Int
+  customer       Customer     @relation(fields: [customerId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model InternalNote {
+  id             Int          @id @default(autoincrement())
+  content        String
+  createdAt      DateTime     @default(now())
+  organizationId Int
+  customerId     Int
+  userId         Int
+  customer       Customer     @relation(fields: [customerId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model Task {
+  id             Int          @id @default(autoincrement())
+  title          String
+  description    String?
+  status         String       @default("PENDING")
+  priority       String       @default("MEDIUM")
+  dueDate        DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organizationId Int
+  customerId     Int?
+  assignedToId   Int?
+  createdById    Int
+  assignedTo     User?        @relation("AssignedTo", fields: [assignedToId], references: [id])
+  createdBy      User         @relation("CreatedByTask", fields: [createdById], references: [id])
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model Event {
+  id             Int          @id @default(autoincrement())
+  title          String
+  description    String?
+  startTime      DateTime
+  endTime        DateTime
+  location       String?
+  createdAt      DateTime     @default(now())
+  organizationId Int
+  customerId     Int?
+  userId         Int
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model Folder {
+  id             Int          @id @default(autoincrement())
+  name           String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organizationId Int
+  parentId       Int?
+  userId         Int
+  files          File[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  parent         Folder?      @relation("SubFolders", fields: [parentId], references: [id])
+  children       Folder[]     @relation("SubFolders")
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model File {
+  id             Int          @id @default(autoincrement())
+  name           String
+  url            String
+  size           Int
+  type           String
+  createdAt      DateTime     @default(now())
+  organizationId Int
+  customerId     Int?
+  userId         Int
+  folderId       Int?
+  customer       Customer?    @relation(fields: [customerId], references: [id])
+  folder         Folder?      @relation(fields: [folderId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model FinanceRecord {
+  id             Int          @id @default(autoincrement())
+  type           String
+  amount         Float
+  category       String?
+  description    String?
+  date           DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  organizationId Int
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model ImportJob {
+  id             Int          @id @default(autoincrement())
+  fileName       String
+  status         String       @default("PENDING")
+  totalRows      Int          @default(0)
+  processedRows  Int          @default(0)
+  errors         Json?
+  organizationId Int
+  userId         Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model WhatsAppAccount {
+  id                Int                  @id @default(autoincrement())
+  phoneNumber       String               @unique
+  displayName       String?
+  apiKey            String
+  phoneId           String
+  businessAccountId String
+  isActive          Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  organizationId    Int
+  organization      Organization         @relation(fields: [organizationId], references: [id])
+  logs              WhatsAppMessageLog[]
+  campaigns         WhatsAppCampaign[]   @relation("WhatsAppAccountToWhatsAppCampaign")
+  templates         WhatsAppTemplate[]   @relation("WhatsAppAccountToWhatsAppTemplate")
+}
+
+model WhatsAppTemplate {
+  id             Int                @id @default(autoincrement())
+  name           String
+  language       String             @default("en_US")
+  category       String             @default("MARKETING")
+  components     Json
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  organizationId Int
+  campaigns      WhatsAppCampaign[]
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  accounts       WhatsAppAccount[]  @relation("WhatsAppAccountToWhatsAppTemplate")
+}
+
+model WhatsAppCampaign {
+  id             Int                  @id @default(autoincrement())
+  name           String
+  status         String               @default("DRAFT")
+  batchSettings  Json?
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  organizationId Int
+  createdById    Int
+  listId         Int
+  templateId     Int?
+  templateName   String?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  createdBy      User                 @relation(fields: [createdById], references: [id])
+  list           ContactList          @relation(fields: [listId], references: [id])
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  template       WhatsAppTemplate?    @relation(fields: [templateId], references: [id])
+  logs           WhatsAppMessageLog[]
+  senderAccounts WhatsAppAccount[]    @relation("WhatsAppAccountToWhatsAppCampaign")
+}
+
+model WhatsAppMessageLog {
+  id            Int              @id @default(autoincrement())
+  metaMessageId String?          @unique
+  status        String           @default("PENDING")
+  errorCode     String?
+  errorMessage  String?
+  campaignId    Int
+  accountId     Int
+  recipientId   Int
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  account       WhatsAppAccount  @relation(fields: [accountId], references: [id])
+  campaign      WhatsAppCampaign @relation(fields: [campaignId], references: [id])
+  recipient     LaundryContact   @relation(fields: [recipientId], references: [id])
+}
+
+model PipelineStage {
+  id             Int          @id @default(autoincrement())
+  name           String
+  color          String?      @default("blue")
+  order          Int          @default(0)
+  organizationId Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([name, organizationId])
+}

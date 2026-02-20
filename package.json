@@ -1,0 +1,12 @@
+{
+  "name": "kemet-shared",
+  "version": "1.0.0",
+  "description": "Shared Prisma schema and types for Kemet CRM",
+  "main": "index.js",
+  "dependencies": {
+    "@prisma/client": "^6.3.1"
+  },
+  "devDependencies": {
+    "prisma": "^6.3.1"
+  }
+}
